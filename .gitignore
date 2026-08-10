@@ -1,0 +1,8 @@
+# Real secrets. .env.example is the committed template; this file never is.
+.env
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/

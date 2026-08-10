@@ -1,0 +1,7 @@
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+# [srv] pulls in dnspython, which mongodb+srv:// URIs require for the DNS lookup.
+# Atlas only issues srv-style URIs, so without this the server cannot connect at all.
+motor==3.6.0
+pymongo[srv]==4.9.2
+pydantic==2.10.3
