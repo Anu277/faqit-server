@@ -46,6 +46,8 @@ async def lifespan(_: FastAPI):
     """
     try:
         await db.ensure_indexes()
+    except db.MongoNotConfigured as exc:
+        print(f"[startup] {exc}")
     except Exception as exc:  # noqa: BLE001 — startup must not depend on the DB
         print(f"[startup] index creation deferred, Mongo unreachable: {exc}")
     yield
@@ -62,9 +64,14 @@ app = FastAPI(
 
 @app.get("/health", tags=["ops"])
 async def health() -> dict:
-    """Unauthenticated on purpose: container health checks run before any key exists."""
-    ok = await db.ping()
-    return {"ok": ok, "mongo": "up" if ok else "down"}
+    """
+    Unauthenticated on purpose: platform health checks run before any key exists.
+
+    Reports WHY it is down, not just that it is — the difference between "unset
+    variable" and "wrong password" is the whole diagnosis.
+    """
+    ok, reason = await db.ping()
+    return {"ok": ok, "mongo": "up" if ok else "down", "detail": reason}
 
 
 @app.post(

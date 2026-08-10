@@ -9,14 +9,28 @@ import os
 
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 
-MONGO_URL = os.getenv("MONGO_URL", "mongodb://mongo:27017")
+# No default host. The previous fallback was "mongodb://mongo:27017" — a Docker
+# Compose service name from before this deployed to Railway. An unset variable then
+# surfaced as "mongo:27017 Name or service not known", which reads like a DNS fault
+# rather than what it is: a missing config value.
+MONGO_URL = os.getenv("MONGO_URL", "")
 DB_NAME = os.getenv("MONGO_DB", "faqit")
 
 _client: AsyncIOMotorClient | None = None
 
 
+class MongoNotConfigured(RuntimeError):
+    """Raised instead of connecting to nothing, so the cause is unambiguous."""
+
+
 def client() -> AsyncIOMotorClient:
     global _client
+    if not MONGO_URL:
+        raise MongoNotConfigured(
+            "MONGO_URL is not set. In Railway, add it under your service -> Variables. "
+            "Atlas gives you a mongodb+srv:// string; URL-encode any special characters "
+            "in the password."
+        )
     if _client is None:
         _client = AsyncIOMotorClient(MONGO_URL, serverSelectionTimeoutMS=5000)
     return _client
@@ -74,9 +88,12 @@ async def ensure_indexes_once() -> None:
         pass
 
 
-async def ping() -> bool:
+async def ping() -> tuple[bool, str]:
+    """Returns (ok, reason). The reason is what makes /health worth calling."""
+    if not MONGO_URL:
+        return False, "MONGO_URL is not set in the environment"
     try:
         await client().admin.command("ping")
-        return True
-    except Exception:
-        return False
+        return True, "connected"
+    except Exception as exc:
+        return False, str(exc)[:200]
